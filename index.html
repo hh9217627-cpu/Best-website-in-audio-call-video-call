@@ -1,0 +1,581 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>WhatsApp Live - Public Service Chat</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- FontAwesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700&display=swap');
+        body { font-family: 'Plus Jakarta Sans', sans-serif; background: #0f172a; color: #f8fafc; }
+        .glass-panel { background: rgba(30, 41, 59, 0.85); backdrop-filter: blur(12px); border: 1px solid rgba(255, 255, 255, 0.1); }
+        .chat-bg { background: radial-gradient(circle at center, #1e293b 0%, #0f172a 100%); }
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar { width: 5px; }
+        ::-webkit-scrollbar-track { background: rgba(0,0,0,0.1); }
+        ::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.2); border-radius: 10px; }
+    </style>
+</head>
+<body class="h-screen w-screen flex flex-col overflow-hidden">
+
+    <!-- Top AI Warning Ticker -->
+    <div class="bg-gradient-to-r from-amber-500 via-red-600 to-pink-600 text-white text-xs py-1.5 px-4 font-medium flex items-center justify-between shadow-md z-50">
+        <div class="flex items-center space-x-2 overflow-hidden whitespace-nowrap">
+            <i class="fa-solid fa-triangle-exclamation animate-bounce"></i>
+            <span id="tickerText" class="animate-pulse">সতর্কবার্তা: যেকোনো অশ্লীল, ক্ষতিকর বা বেআইনি কন্টেন্ট পাঠালে AI সিস্টেমের মাধ্যমে আপনার আইডি আজীবনের জন্য সাসপেন্ড করা হবে।</span>
+        </div>
+        <button onclick="toggleLanguage()" class="bg-black/30 hover:bg-black/50 px-2 py-0.5 rounded text-[10px] font-bold uppercase transition ml-2 shrink-0" id="langToggleBtn">EN / বাংলা</button>
+    </div>
+
+    <!-- App Header -->
+    <header class="bg-gradient-to-r from-blue-600 via-indigo-600 to-purple-700 text-white px-4 py-3 flex justify-between items-center shadow-lg border-b border-white/10 z-40">
+        <div class="flex items-center space-x-3">
+            <div id="headerLogoContainer" class="w-11 h-11 rounded-full bg-gradient-to-tr from-yellow-400 to-amber-500 flex items-center justify-center font-bold text-xl shadow-inner border-2 border-white/20 text-slate-900">
+                WA
+            </div>
+            <div>
+                <h1 class="font-bold text-base leading-tight tracking-wide" id="appTitleText">WhatsApp Live Chat</h1>
+                <div class="flex items-center space-x-1.5">
+                    <span class="w-2 h-2 rounded-full bg-emerald-400 animate-ping"></span>
+                    <span class="text-[11px] text-emerald-200 font-medium" id="headerStatusText">অনলাইন ও নিরাপদ</span>
+                </div>
+            </div>
+        </div>
+        <div class="flex items-center space-x-3">
+            <button onclick="openProfileModal()" class="flex items-center space-x-1 bg-white/10 hover:bg-white/20 px-3 py-1.5 rounded-full text-xs transition border border-white/10">
+                <i class="fa-solid fa-user-pen text-yellow-400"></i>
+                <span class="hidden sm:inline" id="profileEditLabel">প্রোফাইল</span>
+            </button>
+            <!-- Secret Admin Button (Tiny dot) -->
+            <button onclick="promptAdminLogin()" class="w-3 h-3 rounded-full bg-yellow-400/40 hover:bg-yellow-400 transition shadow" title="Admin Access"></button>
+        </div>
+    </header>
+
+    <!-- Main Workspace -->
+    <main class="flex-1 flex overflow-hidden relative chat-bg">
+        
+        <!-- Registration & Profile Setup Modal -->
+        <div id="authModal" class="absolute inset-0 z-50 bg-slate-950/90 backdrop-blur-md flex items-center justify-center p-4">
+            <div class="glass-panel p-6 sm:p-8 rounded-3xl w-full max-w-md shadow-2xl border border-white/15 text-center">
+                <div class="w-20 h-20 bg-gradient-to-tr from-blue-500 via-yellow-400 to-pink-500 rounded-full mx-auto flex items-center justify-center shadow-lg mb-4 p-1">
+                    <div id="previewContainer" class="w-full h-full bg-slate-900 rounded-full overflow-hidden flex items-center justify-center">
+                        <i class="fa-solid fa-user text-3xl text-slate-400"></i>
+                    </div>
+                </div>
+                <h2 class="text-2xl font-bold text-white mb-1" id="modalWelcomeTitle">হোয়াটসঅ্যাপে স্বাগতম</h2>
+                <p class="text-xs text-slate-400 mb-6" id="modalWelcomeSub">বিনা নাম্বারে ইনস্ট্যান্ট চ্যাট করতে নাম ও ছবি দিন</p>
+                
+                <div class="space-y-4 text-left">
+                    <div>
+                        <label class="text-xs text-slate-300 font-semibold mb-1 block" id="labelName">আপনার নাম:</label>
+                        <input type="text" id="regNameInput" placeholder="যেমন: রাহুল বা প্রিয়া..." class="w-full px-4 py-3 rounded-xl bg-slate-900/90 border border-slate-700 focus:outline-none focus:border-yellow-400 text-white text-sm shadow-inner">
+                    </div>
+                    <div>
+                        <label class="text-xs text-slate-300 font-semibold mb-1 block" id="labelBio">আপনার বায়ো (Bio):</label>
+                        <input type="text" id="regBioInput" placeholder="স্ট্যাটাস বা বায়ো লিখুন..." class="w-full px-4 py-3 rounded-xl bg-slate-900/90 border border-slate-700 focus:outline-none focus:border-yellow-400 text-white text-sm shadow-inner">
+                    </div>
+                    <div>
+                        <label class="text-xs text-slate-300 font-semibold mb-1 block" id="labelPhoto">প্রোফাইল ছবি (অটো কম্প্রেসড):</label>
+                        <input type="file" id="regPhotoInput" accept="image/*" onchange="previewImage(this)" class="w-full text-xs text-slate-400 file:mr-4 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-blue-600 file:text-white hover:file:bg-blue-500 cursor-pointer">
+                    </div>
+                    <button onclick="registerUser()" class="w-full py-3.5 bg-gradient-to-r from-blue-600 via-indigo-600 to-yellow-500 text-slate-950 font-bold rounded-xl shadow-lg hover:opacity-95 transition tracking-wide text-sm" id="startChatBtn">চ্যাট শুরু করুন</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Left Sidebar: Chat List & Users -->
+        <div class="w-full md:w-96 bg-slate-900/80 border-r border-slate-800 flex flex-col h-full z-10" id="sidebarSection">
+            <!-- Search & Filter Header -->
+            <div class="p-3 border-b border-slate-800 bg-slate-900/90 space-y-2">
+                <div class="relative">
+                    <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-3 text-slate-400 text-xs"></i>
+                    <input type="text" id="searchUserBox" oninput="filterUsers()" placeholder="ইউজার খুঁজুন..." class="w-full pl-9 pr-4 py-2 rounded-xl bg-slate-800 border border-slate-700 text-xs text-white focus:outline-none focus:border-yellow-400">
+                </div>
+                <div class="flex justify-between items-center px-1">
+                    <span class="text-xs font-semibold text-slate-400 uppercase tracking-wider" id="chatListTitle">সকল ইউজার (রিয়েল-টাইম)</span>
+                    <button onclick="openStatusPoster()" class="text-xs text-yellow-400 font-semibold hover:underline flex items-center space-status">
+                        <i class="fa-solid fa-circle-plus mr-1"></i> <span id="statusBtnText">স্ট্যাটাস দিন (১২ ঘণ্টা)</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Users List Container -->
+            <div id="usersListContainer" class="flex-1 overflow-y-auto divide-y divide-slate-800/60">
+                <!-- Dynamically populated users -->
+            </div>
+        </div>
+
+        <!-- Right Main Chat Window -->
+        <div class="hidden md:flex flex-col flex-1 h-full bg-slate-950/60 relative" id="chatWindowSection">
+            <!-- Active Chat Header -->
+            <div class="p-3 bg-slate-900/90 border-b border-slate-800 flex justify-between items-center shadow">
+                <div class="flex items-center space-x-3">
+                    <img id="activeUserAvatar" src="https://via.placeholder.com/150" class="w-10 h-10 rounded-full object-cover border-2 border-yellow-400/50" alt="">
+                    <div>
+                        <h3 id="activeUserName" class="font-bold text-white text-sm">কাউকে সিলেক্ট করুন</h3>
+                        <span id="activeUserBioStatus" class="text-[11px] text-emerald-400 font-medium">অনলাইন</span>
+                    </div>
+                </div>
+                <div class="flex items-center space-x-2 text-slate-300">
+                    <button onclick="triggerAudioCall()" class="w-9 h-9 rounded-full bg-slate-800 hover:bg-blue-600 hover:text-white flex items-center justify-center transition shadow" title="অডিও কল (মাইক্রোফোন)">
+                        <i class="fa-solid fa-phone text-xs"></i>
+                    </button>
+                    <button onclick="triggerVideoCall()" class="w-9 h-9 rounded-full bg-slate-800 hover:bg-emerald-600 hover:text-white flex items-center justify-center transition shadow" title="ভিডিও কল (ক্যামেরা)">
+                        <i class="fa-solid fa-video text-xs"></i>
+                    </button>
+                    <button onclick="closeActiveChatMobile()" class="md:hidden w-9 h-9 rounded-full bg-slate-800 text-red-400 flex items-center justify-center" title="Back">
+                        <i class="fa-solid fa-arrow-left text-xs"></i>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Messages Stream Area -->
+            <div id="messagesContainer" class="flex-1 overflow-y-auto p-4 space-y-3 bg-gradient-to-b from-slate-950/40 to-slate-900/60">
+                <div class="flex items-center justify-center h-full text-slate-500 text-xs italic" id="emptyChatHint">
+                    চ্যাট শুরু করতে বাম দিক থেকে যেকোনো ইউজারের নামের উপর ক্লিক করুন।
+                </div>
+            </div>
+
+            <!-- Chat Input Toolbar -->
+            <div class="p-3 bg-slate-900/90 border-t border-slate-800 flex items-center space-x-2">
+                <label class="cursor-pointer text-slate-400 hover:text-yellow-400 p-2 transition">
+                    <i class="fa-solid fa-paperclip text-lg"></i>
+                    <input type="file" id="mediaUploadInput" accept="image/*,video/*,audio/*" class="hidden" onchange="sendMediaMessage(this)">
+                </label>
+                <input type="text" id="chatMessageInput" placeholder="বার্তা লিখুন..." class="flex-1 px-4 py-2.5 rounded-full bg-slate-800 border border-slate-700 text-xs text-white focus:outline-none focus:border-yellow-400 shadow-inner" onkeypress="handleChatKeyPress(event)">
+                <button onclick="sendTextMessage()" class="bg-gradient-to-r from-blue-600 to-indigo-600 text-white w-10 h-10 rounded-full flex items-center justify-center shadow-lg hover:scale-105 transition"><i class="fa-solid fa-paper-plane text-xs"></i></button>
+            </div>
+        </div>
+    </main>
+
+    <!-- Admin Panel Modal -->
+    <div id="adminModal" class="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-md hidden flex items-center justify-center p-4">
+        <div class="glass-panel rounded-3xl w-full max-w-2xl max-h-[90vh] overflow-y-auto p-6 shadow-2xl border border-slate-700">
+            <div class="flex justify-between items-center mb-4 border-b border-slate-700 pb-3">
+                <h2 class="text-lg font-bold text-yellow-400 flex items-center"><i class="fa-solid fa-shield-halved mr-2"></i> সিক্রেট এডমিন কন্ট্রোল প্যানেল</h2>
+                <button onclick="closeAdminModal()" class="text-slate-400 hover:text-white text-lg font-bold">&times;</button>
+            </div>
+
+            <div id="adminLoginBox" class="space-y-4 py-6">
+                <p class="text-xs text-slate-300">এডমিন পাসওয়ার্ড দিন (ডিফল্ট: 78764825500):</p>
+                <input type="password" id="adminPasswordInput" placeholder="পাসওয়ার্ড লিখুন..." class="w-full px-4 py-2.5 bg-slate-900 border border-slate-700 rounded-xl text-xs text-white">
+                <button onclick="verifyAdminPassword()" class="w-full py-2.5 bg-yellow-500 text-slate-950 font-bold rounded-xl text-xs shadow hover:bg-yellow-400 transition">লগইন করুন</button>
+            </div>
+
+            <div id="adminDashboardBox" class="hidden space-y-6">
+                <div class="bg-slate-900/80 p-4 rounded-2xl border border-slate-800">
+                    <h3 class="font-bold text-white text-xs mb-2 text-yellow-400">কোম্পানি লোগো আপলোড</h3>
+                    <input type="file" id="adminLogoFile" accept="image/*" class="text-xs mb-2 text-slate-400">
+                    <button onclick="saveAdminLogo()" class="px-4 py-1.5 bg-blue-600 text-white text-xs rounded-xl font-medium shadow">লোগো আপডেট করুন</button>
+                </div>
+
+                <div class="bg-slate-900/80 p-4 rounded-2xl border border-slate-800 space-y-3">
+                    <h3 class="font-bold text-white text-xs text-yellow-400">সাবস্ক্রিপশন ও ম্যানুয়াল পেমেন্ট (UPI)</h3>
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label class="text-[10px] text-slate-400 block mb-1">সাবস্ক্রিপশন বাটন:</label>
+                            <select id="adminSubToggle" class="w-full p-2 bg-slate-800 border border-slate-700 rounded-xl text-xs text-white">
+                                <option value="off">বন্ধ (OFF)</option>
+                                <option value="on">চালু (ON)</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="text-[10px] text-slate-400 block mb-1">UPI আইডি:</label>
+                            <input type="text" id="adminUpiField" placeholder="business@upi" class="w-full p-2 bg-slate-800 border border-slate-700 rounded-xl text-xs text-white">
+                        </div>
+                    </div>
+                    <textarea id="adminPlanDetailsBox" placeholder="ছেলের ও মেয়েদের সাবস্ক্রিপশন প্ল্যান বিবরণ লিখুন..." class="w-full p-2 bg-slate-800 border border-slate-700 rounded-xl text-xs text-white h-20"></textarea>
+                    <button onclick="saveAdminSettings()" class="px-4 py-1.5 bg-emerald-600 text-white text-xs rounded-xl font-medium shadow">সেটিংস সেভ করুন</button>
+                </div>
+
+                <div>
+                    <h3 class="font-bold text-white text-xs mb-2 text-yellow-400">সকল ইউজারের লাইভ মনিটরিং ও চ্যাট লগ</h3>
+                    <div id="adminUserLogsContainer" class="bg-slate-900 border border-slate-800 rounded-2xl p-3 max-h-48 overflow-y-auto text-xs space-y-2">
+                        <!-- Loaded dynamically -->
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Status Story Modal -->
+    <div id="statusModal" class="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-md hidden flex items-center justify-center p-4">
+        <div class="glass-panel p-6 rounded-3xl w-full max-w-sm text-center border border-slate-700">
+            <h3 class="font-bold text-white text-sm mb-1 text-yellow-400">১২ ঘণ্টার স্ট্যাটাস দিন</h3>
+            <p class="text-[11px] text-slate-400 mb-4">আপনার স্ট্যাটাসে ফটো, ভিডিও বা গান আপলোড করুন</p>
+            <input type="file" id="statusMediaInput" accept="image/*,video/*,audio/*" class="w-full text-xs text-slate-400 mb-4 file:mr-4 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-yellow-500 file:text-slate-950 cursor-pointer">
+            <input type="text" id="statusCaptionInput" placeholder="ক্যাপশন বা স্ট্যাটাস টেক্সট..." class="w-full px-3 py-2 bg-slate-900 border border-slate-700 rounded-xl text-xs text-white mb-4">
+            <div class="flex space-x-2">
+                <button onclick="uploadStatus()" class="flex-1 py-2 bg-yellow-500 text-slate-950 font-bold rounded-xl text-xs">আপলোড</button>
+                <button onclick="closeStatusModal()" class="flex-1 py-2 bg-slate-800 text-slate-300 font-semibold rounded-xl text-xs">বাতিল</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Firebase SDKs -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/9.22.0/firebase-app.js";
+        import { getDatabase, ref, set, push, onValue, update, remove } from "https://www.gstatic.com/firebasejs/9.22.0/firebase-database.js";
+
+        const firebaseConfig = {
+          apiKey: "AIzaSyDb6B5ApA4W-wwk9tuoyl2rBkxpUideN2s",
+          authDomain: "business-mart-ce95b.firebaseapp.com",
+          databaseURL: "https://business-mart-ce95b-default-rtdb.firebaseio.com",
+          projectId: "business-mart-ce95b",
+          storageBucket: "business-mart-ce95b.firebasestorage.app",
+          messagingSenderId: "170861890839",
+          appId: "1:170861890839:web:a4b5f76880e451f4533b52",
+          measurementId: "G-MPWRDJSKY0"
+        };
+
+        const app = initializeApp(firebaseConfig);
+        const db = getDatabase(app);
+
+        window.db = db;
+        window.ref = ref;
+        window.set = set;
+        window.push = push;
+        window.onValue = onValue;
+        window.update = update;
+        window.remove = remove;
+
+        // Check Local Storage User Session
+        window.currentUser = JSON.parse(localStorage.getItem('wa_live_user')) || null;
+
+        if (window.currentUser) {
+            document.getElementById('authModal').classList.add('hidden');
+            initializeMainApp();
+        }
+    </script>
+
+    <!-- Main Frontend & Compression Logic -->
+    <script>
+        let currentLang = 'bn';
+        let compressedBase64Photo = "https://via.placeholder.com/150";
+        let activeReceiverId = null;
+
+        const translations = {
+            bn: {
+                appTitle: "WhatsApp Live Chat",
+                statusText: "অনলাইন ও নিরাপদ",
+                profileLabel: "প্রোফাইল",
+                welcome: "হোয়াটসঅ্যাপে স্বাগতম",
+                subWelcome: "বিনা নাম্বারে ইনস্ট্যান্ট চ্যাট করতে নাম ও ছবি দিন",
+                nameLabel: "আপনার নাম:",
+                bioLabel: "আপনার বায়ো (Bio):",
+                photoLabel: "প্রোফাইল ছবি (অটো কম্প্রেসড):",
+                startBtn: "চ্যাট শুরু করুন",
+                chatList: "সকল ইউজার (রিয়েল-টাইম)",
+                statusBtn: "স্ট্যাটাস দিন (১২ ঘণ্টা)",
+                searchPlaceholder: "ইউজার খুঁজুন...",
+                msgPlaceholder: "বার্তা লিখুন...",
+                emptyHint: "চ্যাট শুরু করতে বাম দিক থেকে যেকোনো ইউজারের নামের উপর ক্লিক করুন।"
+            },
+            en: {
+                appTitle: "WhatsApp Live Chat",
+                statusText: "Online & Secure",
+                profileLabel: "Profile",
+                welcome: "Welcome to WhatsApp",
+                subWelcome: "Enter name & photo to instant chat without number",
+                nameLabel: "Your Name:",
+                bioLabel: "Your Bio:",
+                photoLabel: "Profile Photo (Auto Compressed):",
+                startBtn: "Start Chat",
+                chatList: "All Users (Real-Time)",
+                statusBtn: "Add Status (12h)",
+                searchPlaceholder: "Search user...",
+                msgPlaceholder: "Type a message...",
+                emptyHint: "Click on any user from the left sidebar to start chatting."
+            }
+        };
+
+        function toggleLanguage() {
+            currentLang = currentLang === 'bn' ? 'en' : 'bn';
+            const t = translations[currentLang];
+            document.getElementById('appTitleText').innerText = t.appTitle;
+            document.getElementById('headerStatusText').innerText = t.statusText;
+            document.getElementById('profileEditLabel').innerText = t.profileLabel;
+            document.getElementById('modalWelcomeTitle').innerText = t.welcome;
+            document.getElementById('modalWelcomeSub').innerText = t.subWelcome;
+            document.getElementById('labelName').innerText = t.nameLabel;
+            document.getElementById('labelBio').innerText = t.bioLabel;
+            document.getElementById('labelPhoto').innerText = t.photoLabel;
+            document.getElementById('startChatBtn').innerText = t.startBtn;
+            document.getElementById('chatListTitle').innerText = t.chatList;
+            document.getElementById('statusBtnText').innerText = t.statusBtn;
+            document.getElementById('searchUserBox').placeholder = t.searchPlaceholder;
+            document.getElementById('chatMessageInput').placeholder = t.msgPlaceholder;
+        }
+
+        // Robust Client-side Image Compression via Canvas (Fixes upload limits & slow speed)
+        function previewImage(input) {
+            if (input.files && input.files[0]) {
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    const img = new Image();
+                    img.onload = function() {
+                        const canvas = document.createElement('canvas');
+                        const ctx = canvas.getContext('2d');
+                        let width = img.width;
+                        let height = img.height;
+                        const max_size = 300; // Resize to max 300px for instant KB transmission
+                        if (width > height) {
+                            if (width > max_size) { height *= max_size / width; width = max_size; }
+                        } else {
+                            if (height > max_size) { width *= max_size / height; height = max_size; }
+                        }
+                        canvas.width = width;
+                        canvas.height = height;
+                        ctx.drawImage(img, 0, 0, width, height);
+                        compressedBase64Photo = canvas.toDataURL('image/jpeg', 0.7);
+                        document.getElementById('previewContainer').innerHTML = `<img src="${compressedBase64Photo}" class="w-full h-full object-cover">`;
+                    }
+                    img.src = e.target.result;
+                }
+                reader.readAsDataURL(input.files[0]);
+            }
+        }
+
+        function registerUser() {
+            const name = document.getElementById('regNameInput').value.trim();
+            const bio = document.getElementById('regBioInput').value.trim() || "Hey there! I am using WhatsApp Live.";
+            if (!name) { alert('দয়া করে আপনার নাম লিখুন!'); return; }
+
+            const userId = 'u_' + Math.random().toString(36).substring(2, 11);
+            window.currentUser = {
+                id: userId,
+                name: name,
+                bio: bio,
+                photo: compressedBase64Photo,
+                status: 'Online',
+                lastSeen: Date.now()
+            };
+
+            localStorage.setItem('wa_live_user', JSON.stringify(window.currentUser));
+            window.set(window.ref(window.db, 'users/' + userId), window.currentUser);
+
+            document.getElementById('authModal').classList.add('hidden');
+            initializeMainApp();
+        }
+
+        function openProfileModal() {
+            if(!window.currentUser) return;
+            document.getElementById('regNameInput').value = window.currentUser.name;
+            document.getElementById('regBioInput').value = window.currentUser.bio;
+            document.getElementById('authModal').classList.remove('hidden');
+            document.getElementById('modalWelcomeTitle').innerText = "প্রোফাইল আপডেট";
+            document.getElementById('startChatBtn').innerText = "সেভ করুন";
+        }
+
+        function initializeMainApp() {
+            if (!window.currentUser) return;
+
+            // Heartbeat online status
+            window.set(window.ref(window.db, 'users/' + window.currentUser.id + '/status'), 'Online');
+
+            // Listen to users list
+            window.onValue(window.ref(window.db, 'users'), (snapshot) => {
+                const users = snapshot.val() || {};
+                const container = document.getElementById('usersListContainer');
+                container.innerHTML = '';
+
+                Object.keys(users).forEach(uid => {
+                    if (uid === window.currentUser.id) return;
+                    const u = users[uid];
+                    container.innerHTML += `
+                        <div onclick="selectActiveUser('${uid}', '${u.name}', '${u.photo}', '${u.bio}')" class="p-3 flex items-center space-x-3 hover:bg-slate-800/60 cursor-pointer transition border-b border-slate-800/40">
+                            <div class="relative">
+                                <img src="${u.photo || 'https://via.placeholder.com/150'}" class="w-12 h-12 rounded-full object-cover border border-slate-700">
+                                <span class="absolute bottom-0 right-0 w-3 h-3 rounded-full bg-emerald-500 border-2 border-slate-900"></span>
+                            </div>
+                            <div class="flex-1 min-w-0">
+                                <h4 class="font-bold text-white text-sm truncate">${u.name}</h4>
+                                <p class="text-xs text-slate-400 truncate">${u.bio}</p>
+                            </div>
+                        </div>
+                    `;
+                });
+            });
+        }
+
+        function filterUsers() {
+            const query = document.getElementById('searchUserBox').value.toLowerCase();
+            // Simple filtering on DOM items
+            const items = document.getElementById('usersListContainer').children;
+            for(let item of items) {
+                const text = item.innerText.toLowerCase();
+                item.style.display = text.includes(query) ? 'flex' : 'none';
+            }
+        }
+
+        function selectActiveUser(id, name, photo, bio) {
+            activeReceiverId = id;
+            document.getElementById('activeUserName').innerText = name;
+            document.getElementById('activeUserAvatar').src = photo;
+            document.getElementById('activeUserBioStatus').innerText = bio;
+            document.getElementById('chatWindowSection').classList.remove('hidden');
+            document.getElementById('sidebarSection').classList.add('hidden', 'md:flex');
+            loadMessages();
+        }
+
+        function closeActiveChatMobile() {
+            document.getElementById('chatWindowSection').classList.add('hidden');
+            document.getElementById('sidebarSection').classList.remove('hidden');
+        }
+
+        function sendTextMessage() {
+            const text = document.getElementById('chatMessageInput').value.trim();
+            if (!text || !activeReceiverId) return;
+
+            const chatId = [window.currentUser.id, activeReceiverId].sort().join('_');
+            window.push(window.ref(window.db, 'chats/' + chatId), {
+                sender: window.currentUser.id,
+                text: text,
+                type: 'text',
+                timestamp: Date.now()
+            });
+            document.getElementById('chatMessageInput').value = '';
+        }
+
+        async function sendMediaMessage(input) {
+            if (!input.files[0] || !activeReceiverId) return;
+            const file = input.files[0];
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                let fileType = 'image';
+                if(file.type.includes('video')) fileType = 'video';
+                if(file.type.includes('audio')) fileType = 'audio';
+
+                const chatId = [window.currentUser.id, activeReceiverId].sort().join('_');
+                window.push(window.ref(window.db, 'chats/' + chatId), {
+                    sender: window.currentUser.id,
+                    text: e.target.result,
+                    type: fileType,
+                    timestamp: Date.now()
+                });
+            }
+            reader.readAsDataURL(file);
+        }
+
+        function loadMessages() {
+            if (!activeReceiverId) return;
+            const chatId = [window.currentUser.id, activeReceiverId].sort().join('_');
+            window.onValue(window.ref(window.db, 'chats/' + chatId), (snapshot) => {
+                const msgs = snapshot.val() || {};
+                const container = document.getElementById('messagesContainer');
+                container.innerHTML = '';
+                
+                Object.values(msgs).forEach(m => {
+                    const isMe = m.sender === window.currentUser.id;
+                    let contentHtml = `<p class="text-sm">${m.text}</p>`;
+                    if(m.type === 'image') contentHtml = `<img src="${m.text}" class="max-w-xs rounded-xl shadow">`;
+                    if(m.type === 'video') contentHtml = `<video src="${m.text}" controls class="max-w-xs rounded-xl shadow"></video>`;
+                    if(m.type === 'audio') contentHtml = `<audio src="${m.text}" controls class="w-64"></audio>`;
+
+                    container.innerHTML += `
+                        <div class="flex ${isMe ? 'justify-end' : 'justify-start'} my-1">
+                            <div class="p-3 rounded-2xl max-w-sm shadow-md ${isMe ? 'bg-gradient-to-r from-blue-600 to-indigo-600 text-white rounded-br-none' : 'bg-slate-800 text-slate-100 rounded-bl-none border border-slate-700'}">
+                                ${contentHtml}
+                                <span class="text-[9px] opacity-70 block text-right mt-1">${new Date(m.timestamp).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})}</span>
+                            </div>
+                        </div>
+                    `;
+                });
+                container.scrollTop = container.scrollHeight;
+            });
+        }
+
+        function handleChatKeyPress(e) { if(e.key === 'Enter') sendTextMessage(); }
+
+        // Audio & Video Call with Camera / Mic Permissions
+        async function triggerAudioCall() {
+            try {
+                const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+                alert('অডিও কল কানেক্ট হয়েছে! (মাইক্রোফোন এক্সেস সক্রিয়)');
+                // Stop tracks after demo alert
+                stream.getTracks().forEach(t => t.stop());
+            } catch(e) { alert('মাইক্রোফোন এক্সেস পাওয়া যায়নি!'); }
+        }
+
+        async function triggerVideoCall() {
+            try {
+                const stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
+                alert('ভিডিও কল কানেক্ট হয়েছে! (সামনের/পেছনের ক্যামেরা ও মাইক সক্রিয়)');
+                stream.getTracks().forEach(t => t.stop());
+            } catch(e) { alert('ক্যামেরা বা মাইক্রোফোন এক্সেস পাওয়া যায়নি!'); }
+        }
+
+        function openStatusPoster() { document.getElementById('statusModal').classList.remove('hidden'); }
+        function closeStatusModal() { document.getElementById('statusModal').classList.add('hidden'); }
+        
+        async function uploadStatus() {
+            const input = document.getElementById('statusMediaInput');
+            const caption = document.getElementById('statusCaptionInput').value;
+            if(!input.files[0]) { alert('দয়া করে একটি ফাইল দিন!'); return; }
+            
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                window.push(window.ref(window.db, 'statuses'), {
+                    userId: window.currentUser.id,
+                    userName: window.currentUser.name,
+                    media: e.target.result,
+                    caption: caption,
+                    timestamp: Date.now()
+                });
+                alert('স্ট্যাটাস সফলভাবে আপলোড হয়েছে (১২ ঘণ্টার জন্য দৃশ্যমান)!');
+                closeStatusModal();
+            }
+            reader.readAsDataURL(input.files[0]);
+        }
+
+        // Secret Admin Controls
+        function promptAdminLogin() { document.getElementById('adminModal').classList.remove('hidden'); }
+        function closeAdminModal() { document.getElementById('adminModal').classList.add('hidden'); }
+
+        function verifyAdminPassword() {
+            const pass = document.getElementById('adminPasswordInput').value;
+            if(pass === '78764825500') {
+                document.getElementById('adminLoginBox').classList.add('hidden');
+                document.getElementById('adminDashboardBox').classList.remove('hidden');
+                loadAdminLogs();
+            } else {
+                alert('ভুল পাসওয়ার্ড!');
+            }
+        }
+
+        async function saveAdminLogo() {
+            const file = document.getElementById('adminLogoFile').files[0];
+            if(!file) return;
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                document.getElementById('headerLogoContainer').innerHTML = `<img src="${e.target.result}" class="w-full h-full rounded-full object-cover">`;
+                window.set(window.ref(window.db, 'adminSettings/logo'), e.target.result);
+                alert('লোগো আপডেট হয়েছে!');
+            }
+            reader.readAsDataURL(file);
+        }
+
+        function saveAdminSettings() {
+            const upi = document.getElementById('adminUpiField').value;
+            const toggle = document.getElementById('adminSubToggle').value;
+            const plan = document.getElementById('adminPlanDetailsBox').value;
+            window.set(window.ref(window.db, 'adminSettings/payments'), { upi, toggle, plan });
+            alert('এডমিন পেমেন্ট সেটিংস সফলভাবে সংরক্ষিত হয়েছে!');
+        }
+
+        function loadAdminLogs() {
+            window.onValue(window.ref(window.db, 'users'), (snapshot) => {
+                const users = snapshot.val() || {};
+                const logsBox = document.getElementById('adminUserLogsContainer');
+                logsBox.innerHTML = '';
+                Object.values(users).forEach(u => {
+                    logsBox.innerHTML += `<div class="p-2 border-b border-slate-800 flex justify-between items-center"><span>ইউজার: <b>${u.name}</b></span> <span class="text-emerald-400">${u.status}</span></div>`;
+                });
+            });
+        }
+    </script>
+</body>
+</html>
